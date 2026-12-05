@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Torres Farm & Resort - Interactive Cavite Tour & Vault</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Tone.js for Audio Synth & FX -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #0b0f19;
+            color: #f3f4f6;
+        }
+
+        /* Neon Glow Effects */
+        .neon-border {
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.4), inset 0 0 15px rgba(59, 130, 246, 0.2);
+        }
+        .neon-border-pink {
+            box-shadow: 0 0 15px rgba(236, 72, 153, 0.4), inset 0 0 15px rgba(236, 72, 153, 0.2);
+        }
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Snow effect animation */
+        .snowflake {
+            color: #fff;
+            font-size: 1em;
+            font-family: Arial, sans-serif;
+            text-shadow: 0 0 5px #00d8ff;
+        }
+
+        @keyframes snowflakes-fall {
+            0% { top: -10%; }
+            100% { top: 100%; }
+        }
+        @keyframes snowflakes-shake {
+            0%, 100% { transform: translateX(0); }
+            50% { transform: translateX(80px); }
+        }
+        .snowflake {
+            position: absolute;
+            top: -10%;
+            z-index: 10;
+            user-select: none;
+            cursor: default;
+            animation-name: snowflakes-fall, snowflakes-shake;
+            animation-duration: 10s, 3s;
+            animation-timing-function: linear, ease-in-out;
+            animation-iteration-count: infinite, infinite;
+            animation-play-state: running, running;
+        }
+
+        /* VR Panorama Container Dragging Effect */
+        #panorama-container {
+            cursor: grab;
+            user-select: none;
+        }
+        #panorama-container:active {
+            cursor: grabbing;
+        }
+
+        /* Cursor-following Christmas Lusis / Sparkler Emoji Trail */
+        .lusis-trail-emoji {
+            position: fixed;
+            pointer-events: none;
+            z-index: 60;
+            user-select: none;
+            will-change: transform, opacity;
+            animation: lusis-spark-fly 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            text-shadow: 0 0 8px rgba(255, 223, 128, 0.85), 0 0 16px rgba(56, 189, 248, 0.6);
+        }
+
+        @keyframes lusis-spark-fly {
+            0% {
+                opacity: 1;
+                transform: translate(-50%, -50%) translate(0px, 0px) scale(0.6) rotate(0deg);
+            }
+            45% {
+                opacity: 1;
+                transform: translate(-50%, -50%) translate(var(--dx, 0px), var(--dy, -24px)) scale(1.25) rotate(var(--rot, 45deg));
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -50%) translate(calc(var(--dx, 0px) * 1.45), calc(var(--dy, -24px) + 28px)) scale(0.25) rotate(calc(var(--rot, 45deg) * 2));
+            }
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between overflow-x-hidden selection:bg-cyan-500 selection:text-white">
+
+    <!-- Snow Overlay Container -->
+    <div id="snow-overlay" class="fixed inset-0 pointer-events-none z-50 overflow-hidden hidden"></div>
+
+    <!-- Cursor-following Christmas Lusis / Fireworks Trail Container -->
+    <div id="lusis-trail-layer" class="fixed inset-0 pointer-events-none z-[60] overflow-hidden"></div>
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-gray-800 px-4 lg:px-8 py-3 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-500/30">
+                <i class="fa-solid font-bold text-xl fa-snowflake"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-lg lg:text-xl tracking-tight bg-gradient-to-r from-cyan-400 via-sky-300 to-blue-500 bg-clip-text text-transparent">
+                    TORRES FARM & RESORT
+                </h1>
+                <p class="text-xs text-gray-400 flex items-center gap-1">
+                    <i class="fa-solid fa-location-dot text-red-400"></i> Sabang, Naic, Cavite (Torres Farm Only)
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 lg:gap-4">
+            <!-- Audio Controller Buttons -->
+            <button id="bgm-toggle" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-2">
+                <i class="fa-solid fa-music"></i>
+                <span id="bgm-status">BGM: Off</span>
+            </button>
+            <button id="sound-effects-toggle" class="p-2 rounded-full text-xs bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-500/30 transition" title="Toggle Sound FX">
+                <i id="sfx-icon" class="fa-solid fa-volume-high"></i>
+            </button>
+            <button id="open-fireworks-dialog-btn" class="px-3 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-amber-400 via-orange-500 to-rose-500 text-gray-950 shadow-lg shadow-amber-500/25 hover:scale-105 transition flex items-center gap-1.5">
+                <span>🎇</span>
+                <span>Fireworks / Lusis</span>
+            </button>
+
+            <!-- Quick Action Mobile Menu Toggle -->
+            <a href="#vault-section" class="px-3 py-1.5 rounded-full text-xs font-bold bg-gradient-to-r from-pink-500 to-rose-600 text-white shadow-lg shadow-pink-500/20 hover:scale-105 transition">
+                <i class="fa-solid fa-vault mr-1"></i> Vault
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 space-y-8 flex-grow">
+
+        <!-- Hero Section & Weather / Quick Facts -->
+        <section class="relative rounded-3xl overflow-hidden glass-panel p-6 sm:p-10 border border-cyan-500/20 bg-gradient-to-br from-gray-900 via-gray-900/90 to-blue-950/40">
+            <div class="absolute -top-24 -right-24 w-72 h-72 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="relative z-10 grid grid-cols-1 lg:grid-cols-3 gap-8 items-center">
+                <div class="lg:col-span-2 space-y-4">
+                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                        <i class="fa-solid fa-sparkles"></i> Torres Farm Hotel & Resort • Sabang, Naic, Cavite
+                    </div>
+                    <h2 class="text-3xl sm:text-4xl lg:text-5xl font-black text-white leading-tight">
+                        Experience <span class="bg-gradient-to-r from-sky-400 to-blue-500 bg-clip-text text-transparent">Snow Magic</span> & Global Wonders
+                    </h2>
+                    <p class="text-gray-300 text-sm sm:text-base leading-relaxed">
+                        A full-day Christmas itinerary strictly inside <strong class="text-cyan-300">Torres Farm Hotel and Resort, Sabang, Naic, Cavite</strong>—featuring its Winter Snow Village, Eiffel Tower, Colosseum, Leaning Tower of Pisa, Pyramids, Asian zone, pools, and holiday lights from 8:00 AM to 9:30 PM.
+                    </p>
+                    <div class="flex flex-wrap gap-3 pt-2">
+                        <button id="trigger-snow-btn" class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-cyan-500 hover:bg-cyan-400 text-gray-950 transition shadow-lg shadow-cyan-500/25 flex items-center gap-2">
+                            <i class="fa-solid fa-snowflake"></i> Toggle Fake Snow FX
+                        </button>
+                        <button id="toggle-lusis-trail-btn" class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/40 transition flex items-center gap-2">
+                            <span>✨</span>
+                            <span id="lusis-trail-label">Lusis Trail: ON</span>
+                        </button>
+                        <button id="open-fireworks-hero-btn" class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-gradient-to-r from-amber-400 to-rose-500 hover:from-amber-300 hover:to-rose-400 text-gray-950 transition shadow-lg shadow-rose-500/25 flex items-center gap-2">
+                            <span>🎆</span> Open Lusis Dialog
+                        </button>
+                        <button id="open-vr-modal" class="px-5 py-2.5 rounded-xl font-semibold text-sm bg-gray-800 hover:bg-gray-700 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-2">
+                            <i class="fa-solid fa-vr-cardboard"></i> Launch 360° VR View
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Info Cards Grid -->
+                <div class="grid grid-cols-2 gap-3 text-center">
+                    <div class="p-4 rounded-2xl bg-gray-900/80 border border-gray-800">
+                        <i class="fa-solid fa-ticket text-cyan-400 text-xl mb-1"></i>
+                        <h4 class="text-xs text-gray-400 font-medium">Tour Budget</h4>
+                        <p class="text-lg font-bold text-white mt-0.5">₱1,200 - ₱1,800</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-gray-900/80 border border-gray-800">
+                        <i class="fa-solid fa-clock text-amber-400 text-xl mb-1"></i>
+                        <h4 class="text-xs text-gray-400 font-medium">Tour Hours</h4>
+                        <p class="text-lg font-bold text-white mt-0.5">8:00 AM - 9:30 PM</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-gray-900/80 border border-gray-800">
+                        <i class="fa-solid fa-location-dot text-sky-400 text-xl mb-1"></i>
+                        <h4 class="text-xs text-gray-400 font-medium">Single Venue</h4>
+                        <p class="text-lg font-bold text-white mt-0.5">Torres Farm, Naic</p>
+                    </div>
+                    <div class="p-4 rounded-2xl bg-gray-900/80 border border-gray-800">
+                        <i class="fa-solid fa-camera-retro text-pink-400 text-xl mb-1"></i>
+                        <h4 class="text-xs text-gray-400 font-medium">Photo Spots</h4>
+                        <p class="text-lg font-bold text-white mt-0.5">100+ Attractions</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Itinerary Navigation Tabs & Timeline -->
+        <section class="space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-4">
+                <div>
+                    <h3 class="text-2xl font-bold text-white">Torres Farm Christmas Tour (8:00 AM - 9:30 PM)</h3>
+                    <p class="text-sm text-gray-400">Strictly inside Torres Farm Hotel and Resort, Sabang, Naic, Cavite</p>
+                </div>
+                <!-- Filters -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0">
+                    <button class="filter-btn active px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-500 text-gray-950 transition" data-filter="all">All Stops</button>
+                    <button class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700 transition" data-filter="morning">Morning (AM)</button>
+                    <button class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700 transition" data-filter="afternoon">Afternoon (PM)</button>
+                    <button class="filter-btn px-4 py-2 rounded-xl text-xs font-semibold bg-gray-800 text-gray-300 hover:bg-gray-700 transition" data-filter="evening">Night Lights</button>
+                </div>
+            </div>
+
+            <!-- Itinerary Cards Grid / List -->
+            <div id="itinerary-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <!-- Dynamically Populated by JS -->
+            </div>
+        </section>
+
+        <!-- Itinerary Detail Dialog Box (Click outside backdrop to close) -->
+        <div id="itinerary-detail-dialog" class="fixed inset-0 bg-black/80 z-50 flex items-center justify-center p-4 hidden backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="detail-dialog-title">
+            <div id="itinerary-detail-panel" class="bg-gray-900 border border-cyan-500/40 w-full max-w-xl rounded-3xl overflow-hidden shadow-2xl transform transition duration-200">
+                <div class="relative h-52 bg-gray-950">
+                    <img id="detail-dialog-image" src="" alt="" class="w-full h-full object-cover">
+                    <button id="close-detail-dialog" class="w-9 h-9 rounded-full bg-gray-950/80 text-gray-200 hover:text-white hover:bg-gray-800 border border-gray-700 flex items-center justify-center text-sm absolute top-3 right-3 transition" aria-label="Close itinerary dialog">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                    <div id="detail-dialog-time" class="absolute bottom-3 left-3 bg-gray-950/85 backdrop-blur-md text-cyan-300 border border-cyan-500/30 text-xs px-3 py-1 rounded-full font-bold"></div>
+                    <div id="detail-dialog-tag" class="absolute bottom-3 right-3 bg-pink-500/90 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider"></div>
+                </div>
+                <div class="p-6 space-y-4">
+                    <div>
+                        <h4 id="detail-dialog-title" class="text-xl font-black text-white"></h4>
+                        <p id="detail-dialog-location" class="text-xs text-cyan-400 mt-1 flex items-center gap-1.5"></p>
+                    </div>
+                    <p id="detail-dialog-desc" class="text-sm text-gray-300 leading-relaxed"></p>
+                    <div id="detail-dialog-tip" class="bg-gray-950/80 p-3.5 rounded-2xl border border-amber-500/20 text-xs text-amber-300 flex items-start gap-2.5"></div>
+                    <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gray-800">
+                        <span class="text-[11px] text-gray-400">Click outside this dialog box to close</span>
+                        <button id="save-itinerary-to-vault-btn" class="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white shadow-lg shadow-pink-500/20 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-vault"></i> Save Stop to Vault
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fireworks / Lusis Interactive Dialog Box (Click outside backdrop to close) -->
+        <div id="fireworks-lusis-dialog" class="fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4 hidden backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="fireworks-dialog-title">
+            <div id="fireworks-lusis-panel" class="bg-gray-900 border border-amber-400/40 w-full max-w-3xl rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+                <div class="p-4 bg-gray-950 border-b border-gray-800 flex justify-between items-center gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xl">🎆</span>
+                        <div>
+                            <h3 id="fireworks-dialog-title" class="font-extrabold text-white text-base sm:text-lg">Torres Farm Christmas Fireworks & Lusis Dialog</h3>
+                            <p class="text-[11px] text-amber-300/90">Click anywhere on the sky stage to launch fireworks & lusis sparks • Click outside dialog to close</p>
+                        </div>
+                    </div>
+                    <button id="close-fireworks-dialog" class="w-8 h-8 rounded-full bg-gray-800 text-gray-300 hover:text-white hover:bg-gray-700 flex items-center justify-center text-sm transition" aria-label="Close fireworks dialog">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+
+                <!-- Interactive Fireworks & Christmas Emoji Lusis Canvas Stage -->
+                <div id="fireworks-stage" class="relative w-full h-[320px] sm:h-[380px] bg-gradient-to-b from-slate-950 via-indigo-950/70 to-gray-900 overflow-hidden cursor-crosshair select-none">
+                    <canvas id="fireworks-canvas" class="w-full h-full block"></canvas>
+                    <div id="fireworks-emoji-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+                    <div class="absolute top-3 left-3 bg-gray-950/75 border border-amber-400/30 text-amber-200 text-[11px] px-3 py-1 rounded-full font-semibold pointer-events-none">
+                        🎄 Christmas Lusis & Fireworks Stage
+                    </div>
+                </div>
+
+                <!-- Dialog Controls -->
+                <div class="p-4 bg-gray-950 border-t border-gray-800 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex flex-wrap gap-2">
+                        <button id="launch-salvo-btn" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-gray-950 transition shadow-md">
+                            🎇 Launch Grand Salvo
+                        </button>
+                        <button id="toggle-lusis-mode-btn" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40 hover:bg-amber-500/30 transition">
+                            ✨ Lusis Spark Mode: ON
+                        </button>
+                    </div>
+                    <span class="text-[11px] text-gray-400">Tap backdrop outside box to dismiss</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 360 Panorama VR Modal View (Embedded or Overlay) -->
+        <div id="vr-modal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4 hidden backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="vr-title">
+            <div id="vr-modal-panel" class="bg-gray-900 border border-cyan-500/40 w-full max-w-4xl rounded-3xl overflow-hidden flex flex-col shadow-2xl">
+                <!-- Modal Header -->
+                <div class="p-4 bg-gray-950 border-b border-gray-800 flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <i class="fa-solid fa-vr-cardboard text-cyan-400 text-xl"></i>
+                        <h3 id="vr-title" class="font-bold text-white text-base sm:text-lg">360° Panorama Viewer - Mini Snow Village</h3>
+                    </div>
+                    <button id="close-vr-modal" class="w-8 h-8 rounded-full bg-gray-800 text-gray-400 hover:text-white hover:bg-gray-700 flex items-center justify-center text-sm" aria-label="Close 360 Panorama Viewer">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                </div>
+                <!-- VR Screen Viewport -->
+                <div class="relative w-full h-[400px] sm:h-[500px] overflow-hidden bg-black" id="panorama-container">
+                    <div id="panorama-sky" class="absolute w-[2000px] h-full bg-cover bg-center transition-transform duration-75 ease-out" style="background-image: url('https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=2000&q=80'); transform: translateX(-300px);">
+                        <!-- Overlay interactive pins inside 360 view -->
+                        <div class="absolute left-[300px] top-[40%] bg-cyan-500/80 text-white text-xs px-3 py-1 rounded-full font-bold shadow-lg animate-bounce pointer-events-none">
+                            <i class="fa-solid fa-snowflake"></i> Snow Machine Spot
+                        </div>
+                        <div class="absolute left-[900px] top-[45%] bg-pink-500/80 text-white text-xs px-3 py-1 rounded-full font-bold shadow-lg pointer-events-none">
+                            <i class="fa-solid fa-tower-observation"></i> Eiffel Tower Replica
+                        </div>
+                        <div class="absolute left-[1500px] top-[35%] bg-amber-500/80 text-white text-xs px-3 py-1 rounded-full font-bold shadow-lg pointer-events-none">
+                            <i class="fa-solid fa-archway"></i> Rome Colosseum
+                        </div>
+                    </div>
+                    <!-- VR HUD Overlay -->
+                    <div class="absolute bottom-4 left-1/2 -translate-x-1/2 bg-gray-900/80 border border-gray-700 px-4 py-2 rounded-full text-xs text-gray-300 flex items-center gap-3 backdrop-blur-md">
+                        <span><i class="fa-solid fa-hand-pointer text-cyan-400"></i> Drag mouse or touch to look around 360°</span>
+                    </div>
+                </div>
+                <div class="p-4 bg-gray-950 border-t border-gray-800 flex justify-between items-center flex-wrap gap-2">
+                    <p class="text-xs text-gray-400">Select replica preset (click outside box to close):</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button id="vr-fireworks-burst-btn" class="px-3 py-1 rounded-lg text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40 hover:bg-amber-400/30">🎆 Lusis Burst</button>
+                        <button class="vr-preset-btn px-3 py-1 rounded-lg text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 hover:bg-cyan-500/30" data-img="https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=2000&q=80" data-title="Snow Village & Winter Zone">Snow Village</button>
+                        <button class="vr-preset-btn px-3 py-1 rounded-lg text-xs bg-gray-800 text-gray-300 hover:bg-gray-700" data-img="https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&w=2000&q=80" data-title="Paris Eiffel Tower replica">Paris Eiffel</button>
+                        <button class="vr-preset-btn px-3 py-1 rounded-lg text-xs bg-gray-800 text-gray-300 hover:bg-gray-700" data-img="https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=2000&q=80" data-title="Rome Colosseum replica">Rome Colosseum</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Local Storage Vault Section -->
+        <section id="vault-section" class="glass-panel rounded-3xl p-6 sm:p-8 border border-pink-500/30 bg-gradient-to-b from-gray-900 via-gray-900/90 to-pink-950/20">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-gray-800 pb-4 mb-6">
+                <div>
+                    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-pink-500/10 text-pink-400 border border-pink-500/20 mb-2">
+                        <i class="fa-solid fa-lock"></i> Offline & Local Storage Enabled
+                    </div>
+                    <h3 class="text-2xl font-black text-white">Trip Vault & Memory Saver</h3>
+                    <p class="text-sm text-gray-400">Save custom reminders, expenses, notes, or memories for your Torres Farm trip!</p>
+                </div>
+                <button id="clear-vault-btn" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-red-400 hover:text-red-300 hover:bg-red-500/10 border border-red-500/20 transition self-start sm:self-auto">
+                    <i class="fa-solid fa-trash-can mr-1"></i> Clear All Entries
+                </button>
+            </div>
+
+            <!-- Vault Input Form -->
+            <form id="vault-form" class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Title / Landmark</label>
+                    <input type="text" id="vault-title" required placeholder="e.g. Entrance Tickets & Snacks" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-pink-500 transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Category</label>
+                    <select id="vault-category" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-pink-500 transition">
+                        <option value="Expenses">💰 Expenses / Budget</option>
+                        <option value="Memory">📸 Photo Memory / Spot</option>
+                        <option value="Reminder">📝 Packing / Checklist</option>
+                        <option value="Food">🍽️ Food & Dining</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-300 mb-1">Note Details / Amount</label>
+                    <input type="text" id="vault-detail" required placeholder="e.g. ₱500 for snow village pictures" class="w-full bg-gray-950 border border-gray-800 rounded-xl px-4 py-2.5 text-sm text-white focus:outline-none focus:border-pink-500 transition">
+                </div>
+                <div class="flex items-end">
+                    <button type="submit" class="w-full py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white shadow-lg shadow-pink-500/25 transition">
+                        <i class="fa-solid fa-plus mr-1"></i> Save to Vault
+                    </button>
+                </div>
+            </form>
+
+            <!-- Vault List Output -->
+            <div id="vault-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Rendered dynamically -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-gray-900 bg-gray-950 py-6 px-4 text-center text-xs text-gray-500">
+        <p>Interactive Torres Farm Hotel & Resort Cavite Travel Companion &bull; Built with Audio Synth & VR Simulation</p>
+    </footer>
+
+    <!-- JavaScript logic -->
+    <script>
+        /* ===================================================
+           1. ITINERARY DATA (TORRES FARM NAIC CAVITE ONLY)
+           =================================================== */
+        const itineraryData = [
+            {
+                id: '1',
+                time: '08:00 AM - 10:30 AM',
+                title: 'Torres Farm Holiday Village & Morning Landmarks',
+                category: 'morning',
+                location: 'Torres Farm Hotel & Resort, Sabang, Naic, Cavite (Main Gate & Snow Village Zone)',
+                desc: 'Start right at 8:00 AM inside Torres Farm in Sabang, Naic, Cavite. Enjoy morning holiday decor, candy-cane pathways, bakery/cafe treats on-site, and early photos around the Winter Snow Village and European replicas.',
+                tag: '₱220 - ₱250 Day Tour',
+                image: 'https://images.unsplash.com/photo-1512389142860-9c449e58a543?auto=format&fit=crop&w=600&q=80',
+                tip: 'Strictly at Torres Farm, Sabang, Naic, Cavite. Arriving at 8:00 AM gives you clear morning shots before peak holiday visitors arrive.'
+            },
+            {
+                id: '2',
+                time: '11:00 AM - 12:30 PM',
+                title: 'Torres Farm Garden Walk & Resort Dining',
+                category: 'morning',
+                location: 'Torres Farm Hotel & Resort, Sabang, Naic, Cavite (Resort Cafe & Garden Grounds)',
+                desc: 'Head to the on-site resort restaurant and landscaped garden areas inside Torres Farm for an early lunch/brunch, followed by a calm stroll around the resort greenery and themed corners.',
+                tag: 'On-Site Dining & Gardens',
+                image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80',
+                tip: 'Stay right inside Torres Farm in Sabang, Naic, Cavite so you do not lose travel time transferring between towns.'
+            },
+            {
+                id: '3',
+                time: '01:00 PM - 04:30 PM',
+                title: 'Torres Farm Pools, Pyramids & World Replicas',
+                category: 'afternoon',
+                location: 'Torres Farm Hotel & Resort, Sabang, Naic, Cavite (Pools, Eiffel Tower, Pisa & Colosseum)',
+                desc: 'Spend the afternoon inside Torres Farm cooling off in the resort swimming pools beside the Pyramids and Leaning Tower of Pisa replicas, then tour the Eiffel Tower, Colosseum, and Asian replica spots.',
+                tag: 'Pools & 30+ Replicas',
+                image: 'https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=600&q=80',
+                tip: 'Bring proper swimwear if you plan to swim in the Torres Farm pools between landmark photo stops.'
+            },
+            {
+                id: '4',
+                time: '05:00 PM - 07:00 PM',
+                title: 'Torres Farm Holiday Food Stalls & Sunset Lights',
+                category: 'afternoon',
+                location: 'Torres Farm Hotel & Resort, Sabang, Naic, Cavite (Food Area & Main Grounds)',
+                desc: 'Enjoy afternoon snacks, Christmas treats, and gift/souvenir browsing right on the Torres Farm grounds as sunset transitions into evening fairy lights and illuminated replicas.',
+                tag: 'Sunset & Holiday Treats',
+                image: 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?auto=format&fit=crop&w=600&q=80',
+                tip: 'The Eiffel Tower, Colosseum, and main walkways inside Torres Farm start glowing warmly around dusk.'
+            },
+            {
+                id: '5',
+                time: '07:30 PM - 09:30 PM',
+                title: 'Torres Farm Christmas in Wonderland & Snow Show',
+                category: 'evening',
+                location: 'Torres Farm Hotel & Resort, Sabang, Naic, Cavite (Winter Snow Village & Light Zone)',
+                desc: 'Wrap up the night inside Torres Farm with full Christmas light displays, holiday music/vibes, and the artificial snow machine effect at the Winter Snow Village in Sabang, Naic, Cavite.',
+                tag: 'Night Lights & Snow FX',
+                image: 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=600&q=80',
+                tip: 'Check with Torres Farm staff on-site for exact artificial snow blast intervals during evening hours.'
+            }
+        ];
+
+        /* ===================================================
+           2. AUDIO SYNTHESIZER & SOUND EFFECTS (Web Audio / Tone.js)
+           =================================================== */
+        let audioContextStarted = false;
+        let sfxEnabled = true;
+        let bgmPlaying = false;
+        let bgmLoop = null;
+
+        // Initialize synthesizers via Tone.js
+        const clickSynth = new Tone.MembraneSynth().toDestination();
+        const successSynth = new Tone.PolySynth(Tone.Synth).toDestination();
+        const fireworkPopSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.04,
+            octaves: 5,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.001, decay: 0.16, sustain: 0, release: 0.12 }
+        }).toDestination();
+        const crackleNoise = new Tone.NoiseSynth({
+            noise: { type: 'white' },
+            envelope: { attack: 0.001, decay: 0.07, sustain: 0, release: 0.05 }
+        }).toDestination();
+        const lusisSparkleSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.08 }
+        }).toDestination();
+
+        clickSynth.volume.value = -12;
+        successSynth.volume.value = -10;
+        fireworkPopSynth.volume.value = -9;
+        crackleNoise.volume.value = -16;
+        lusisSparkleSynth.volume.value = -18;
+
+        // Sound FX Functions
+        function playClickSound() {
+            if (!sfxEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                clickSynth.triggerAttackRelease("C3", "16n");
+            } catch(e) {}
+        }
+
+        function playSuccessSound() {
+            if (!sfxEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                successSynth.triggerAttackRelease(["C4", "E4", "G4", "B4"], "8n", now);
+            } catch(e) {}
+        }
+
+        function playDeleteSound() {
+            if (!sfxEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                clickSynth.triggerAttackRelease("G2", "8n");
+            } catch(e) {}
+        }
+
+        function playFireworkSound(intensity = 1) {
+            if (!sfxEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                const notes = ["C3", "G2", "A2", "E3", "D3"];
+                const baseNote = notes[Math.floor(Math.random() * notes.length)];
+                fireworkPopSynth.triggerAttackRelease(baseNote, "16n", now);
+                crackleNoise.triggerAttackRelease("32n", now + 0.03 * intensity);
+                lusisSparkleSynth.triggerAttackRelease(["G5", "C6", "E6"], "32n", now + 0.05);
+            } catch(e) {}
+        }
+
+        let lastLusisFxTime = 0;
+        function playLusisCursorSound() {
+            if (!sfxEnabled) return;
+            const nowMs = Date.now();
+            if (nowMs - lastLusisFxTime < 140) return;
+            lastLusisFxTime = nowMs;
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const sparkNotes = ["A5", "C6", "D6", "E6", "G6"];
+                const note = sparkNotes[Math.floor(Math.random() * sparkNotes.length)];
+                lusisSparkleSynth.triggerAttackRelease(note, "64n");
+                if (Math.random() < 0.35) {
+                    crackleNoise.triggerAttackRelease("64n");
+                }
+            } catch(e) {}
+        }
+
+        // Ambient Background Music Generator (Chords Loop)
+        function toggleBGM() {
+            if (!audioContextStarted) {
+                Tone.start();
+                audioContextStarted = true;
+            }
+
+            const bgmStatusEl = document.getElementById('bgm-status');
+            const bgmBtn = document.getElementById('bgm-toggle');
+
+            if (!bgmPlaying) {
+                // Create ambient synth music loop
+                const ambientSynth = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: "sine" },
+                    envelope: { attack: 2, decay: 1, sustain: 0.8, release: 3 }
+                }).toDestination();
+                ambientSynth.volume.value = -20;
+
+                const chords = [
+                    ["C4", "E4", "G4"],
+                    ["A3", "C4", "E4"],
+                    ["F3", "A3", "C4"],
+                    ["G3", "B3", "D4"]
+                ];
+                let index = 0;
+
+                bgmLoop = new Tone.Loop(time => {
+                    ambientSynth.triggerAttackRelease(chords[index], "2m", time);
+                    index = (index + 1) % chords.length;
+                }, "2m").start(0);
+
+                Tone.Transport.bpm.value = 60;
+                Tone.Transport.start();
+                bgmPlaying = true;
+                bgmStatusEl.innerText = "BGM: Playing 🎵";
+                bgmBtn.classList.add('bg-cyan-500/20', 'border-cyan-400');
+            } else {
+                Tone.Transport.stop();
+                if (bgmLoop) bgmLoop.dispose();
+                bgmPlaying = false;
+                bgmStatusEl.innerText = "BGM: Off";
+                bgmBtn.classList.remove('bg-cyan-500/20', 'border-cyan-400');
+            }
+        }
+
+        /* ===================================================
+           3. RENDER ITINERARY ITEMS & DETAIL DIALOG BOX
+           =================================================== */
+        let selectedItineraryItem = null;
+
+        function openItineraryDetailDialog(item) {
+            selectedItineraryItem = item;
+            playClickSound();
+            playFireworkSound(0.7);
+
+            document.getElementById('detail-dialog-image').src = item.image;
+            document.getElementById('detail-dialog-image').alt = item.title;
+            document.getElementById('detail-dialog-time').innerHTML = `<i class="fa-regular fa-clock mr-1"></i> ${item.time}`;
+            document.getElementById('detail-dialog-tag').textContent = item.tag;
+            document.getElementById('detail-dialog-title').textContent = item.title;
+            document.getElementById('detail-dialog-location').innerHTML = `<i class="fa-solid fa-location-arrow"></i> ${item.location}`;
+            document.getElementById('detail-dialog-desc').textContent = item.desc;
+            document.getElementById('detail-dialog-tip').innerHTML = `<i class="fa-solid fa-lightbulb mt-0.5 text-amber-400"></i><span><strong>Torres Farm Tip:</strong> ${item.tip}</span>`;
+
+            document.getElementById('itinerary-detail-dialog').classList.remove('hidden');
+        }
+
+        function closeItineraryDetailDialog() {
+            playClickSound();
+            document.getElementById('itinerary-detail-dialog').classList.add('hidden');
+            selectedItineraryItem = null;
+        }
+
+        function renderItinerary(filter = 'all') {
+            const container = document.getElementById('itinerary-list');
+            container.innerHTML = '';
+
+            const filteredData = filter === 'all' 
+                ? itineraryData 
+                : itineraryData.filter(item => item.category === filter);
+
+            filteredData.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "glass-panel rounded-2xl overflow-hidden border border-gray-800 hover:border-cyan-500/50 transition duration-300 flex flex-col justify-between group cursor-pointer";
+                card.addEventListener('click', () => openItineraryDetailDialog(item));
+                card.innerHTML = `
+                    <div>
+                        <div class="relative h-48 overflow-hidden bg-gray-900">
+                            <img src="${item.image}" alt="${item.title}" class="w-full h-full object-cover group-hover:scale-105 transition duration-500">
+                            <div class="absolute top-3 left-3 bg-gray-950/80 backdrop-blur-md text-cyan-400 border border-cyan-500/30 text-xs px-3 py-1 rounded-full font-bold">
+                                <i class="fa-regular fa-clock mr-1"></i> ${item.time}
+                            </div>
+                            <div class="absolute top-3 right-3 bg-pink-500/80 text-white text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">
+                                ${item.tag}
+                            </div>
+                        </div>
+                        <div class="p-5 space-y-2">
+                            <h4 class="font-bold text-lg text-white group-hover:text-cyan-300 transition">${item.title}</h4>
+                            <p class="text-xs text-cyan-400 flex items-center gap-1">
+                                <i class="fa-solid fa-location-arrow"></i> ${item.location}
+                            </p>
+                            <p class="text-xs text-gray-300 leading-relaxed">${item.desc}</p>
+                        </div>
+                    </div>
+                    <div class="px-5 pb-5 pt-2 space-y-2">
+                        <div class="bg-gray-950/60 p-2.5 rounded-xl border border-gray-800/80 text-[11px] text-amber-300 flex items-start gap-2">
+                            <i class="fa-solid fa-lightbulb mt-0.5 text-amber-400"></i>
+                            <span><strong>Tip:</strong> ${item.tip}</span>
+                        </div>
+                        <div class="text-[11px] text-cyan-300/90 font-semibold flex items-center justify-end gap-1">
+                            <span>Open Details Dialog</span>
+                            <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        /* ===================================================
+           3B. CURSOR-FOLLOWING CHRISTMAS LUSIS / FIREWORKS EMOJI TRAIL
+           =================================================== */
+        const christmasLusisEmojis = ['🎆', '✨', '🎇', '🎄', '❄️', '⭐'];
+        let lusisTrailEnabled = true;
+        let lastTrailSpawn = 0;
+
+        function spawnLusisEmojiAt(clientX, clientY, burstCount = 2) {
+            if (!lusisTrailEnabled) return;
+            const trailLayer = document.getElementById('lusis-trail-layer');
+            if (!trailLayer) return;
+
+            for (let i = 0; i < burstCount; i++) {
+                const el = document.createElement('span');
+                el.className = 'lusis-trail-emoji';
+                el.textContent = christmasLusisEmojis[Math.floor(Math.random() * christmasLusisEmojis.length)];
+
+                const angle = Math.random() * Math.PI * 2;
+                const dist = 14 + Math.random() * 28;
+                const dx = Math.round(Math.cos(angle) * dist) + 'px';
+                const dy = Math.round(Math.sin(angle) * dist - 14) + 'px';
+                const rot = Math.round((Math.random() - 0.5) * 140) + 'deg';
+                const size = (0.95 + Math.random() * 0.65).toFixed(2) + 'rem';
+
+                el.style.left = clientX + 'px';
+                el.style.top = clientY + 'px';
+                el.style.fontSize = size;
+                el.style.setProperty('--dx', dx);
+                el.style.setProperty('--dy', dy);
+                el.style.setProperty('--rot', rot);
+
+                trailLayer.appendChild(el);
+                setTimeout(() => el.remove(), 880);
+            }
+
+            playLusisCursorSound();
+        }
+
+        function handlePointerLusisMove(clientX, clientY) {
+            if (!lusisTrailEnabled) return;
+            const now = Date.now();
+            if (now - lastTrailSpawn < 45) return;
+            lastTrailSpawn = now;
+            spawnLusisEmojiAt(clientX, clientY, 2);
+        }
+
+        /* ===================================================
+           3C. FIREWORKS & CHRISTMAS LUSIS DIALOG + CANVAS ENGINE
+           =================================================== */
+        let lusisSparkMode = true;
+        let fwCanvas = null;
+        let fwCtx = null;
+        let fwParticles = [];
+        let fwAnimFrame = null;
+
+        function resizeFireworksCanvas() {
+            const stage = document.getElementById('fireworks-stage');
+            fwCanvas = document.getElementById('fireworks-canvas');
+            if (!stage || !fwCanvas) return;
+            fwCtx = fwCanvas.getContext('2d');
+            fwCanvas.width = stage.clientWidth || 640;
+            fwCanvas.height = stage.clientHeight || 360;
+        }
+
+        function spawnFireworkBurst(x, y) {
+            if (!fwCanvas || !fwCtx) resizeFireworksCanvas();
+            playFireworkSound(1);
+
+            const palette = ['#fbbf24', '#38bdf8', '#f472b6', '#34d399', '#f87171', '#c084fc'];
+            const count = lusisSparkMode ? 36 : 24;
+
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+                const speed = (lusisSparkMode ? 2.2 : 1.6) + Math.random() * 3.6;
+                fwParticles.push({
+                    x,
+                    y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    alpha: 1,
+                    decay: 0.015 + Math.random() * 0.015,
+                    radius: lusisSparkMode ? (2 + Math.random() * 2.5) : (2 + Math.random() * 1.8),
+                    color: palette[Math.floor(Math.random() * palette.length)]
+                });
+            }
+
+            // Spawn floating Christmas lusis emojis inside stage
+            const emojiLayer = document.getElementById('fireworks-emoji-layer');
+            if (emojiLayer) {
+                const burstEmojis = ['🎆', '🎇', '✨', '🎄', '⭐'];
+                const emojisToDrop = lusisSparkMode ? 4 : 2;
+                for (let j = 0; j < emojisToDrop; j++) {
+                    const chip = document.createElement('span');
+                    chip.textContent = burstEmojis[Math.floor(Math.random() * burstEmojis.length)];
+                    chip.style.position = 'absolute';
+                    chip.style.left = x + 'px';
+                    chip.style.top = y + 'px';
+                    chip.style.fontSize = '1.25rem';
+                    chip.style.pointerEvents = 'none';
+                    chip.style.transition = 'transform 0.8s ease-out, opacity 0.8s ease-out';
+                    chip.style.transform = 'translate(-50%, -50%) scale(0.7)';
+                    emojiLayer.appendChild(chip);
+
+                    const ox = (Math.random() - 0.5) * 110;
+                    const oy = (Math.random() - 0.5) * 90 - 20;
+                    requestAnimationFrame(() => {
+                        chip.style.transform = `translate(calc(-50% + ${ox}px), calc(-50% + ${oy}px)) scale(1.25)`;
+                        chip.style.opacity = '0';
+                    });
+                    setTimeout(() => chip.remove(), 820);
+                }
+            }
+        }
+
+        function stepFireworksCanvas() {
+            if (!fwCtx || !fwCanvas) return;
+            fwCtx.fillStyle = 'rgba(9, 13, 26, 0.22)';
+            fwCtx.fillRect(0, 0, fwCanvas.width, fwCanvas.height);
+
+            fwParticles = fwParticles.filter(p => p.alpha > 0.02);
+            fwParticles.forEach(p => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.045;
+                p.vx *= 0.985;
+                p.alpha -= p.decay;
+
+                fwCtx.save();
+                fwCtx.globalAlpha = Math.max(0, p.alpha);
+                fwCtx.beginPath();
+                fwCtx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                fwCtx.fillStyle = p.color;
+                fwCtx.shadowBlur = lusisSparkMode ? 12 : 6;
+                fwCtx.shadowColor = p.color;
+                fwCtx.fill();
+                fwCtx.restore();
+            });
+
+            fwAnimFrame = requestAnimationFrame(stepFireworksCanvas);
+        }
+
+        function openFireworksDialog() {
+            playClickSound();
+            const dialog = document.getElementById('fireworks-lusis-dialog');
+            dialog.classList.remove('hidden');
+            resizeFireworksCanvas();
+            if (!fwAnimFrame) {
+                stepFireworksCanvas();
+            }
+            const w = fwCanvas ? fwCanvas.width : 500;
+            const h = fwCanvas ? fwCanvas.height : 320;
+            spawnFireworkBurst(w * 0.35, h * 0.42);
+            setTimeout(() => spawnFireworkBurst(w * 0.68, h * 0.36), 180);
+        }
+
+        function closeFireworksDialog() {
+            playClickSound();
+            document.getElementById('fireworks-lusis-dialog').classList.add('hidden');
+            if (fwAnimFrame) {
+                cancelAnimationFrame(fwAnimFrame);
+                fwAnimFrame = null;
+            }
+        }
+
+        /* ===================================================
+           4. SNOW OVERLAY SIMULATION
+           =================================================== */
+        let snowActive = false;
+        function toggleSnow() {
+            playClickSound();
+            const snowContainer = document.getElementById('snow-overlay');
+            if (!snowActive) {
+                snowContainer.classList.remove('hidden');
+                snowContainer.innerHTML = '';
+                for (let i = 0; i < 35; i++) {
+                    const flake = document.createElement('div');
+                    flake.className = 'snowflake';
+                    flake.innerHTML = '❄';
+                    flake.style.left = Math.random() * 100 + '%';
+                    flake.style.animationDelay = (Math.random() * 8) + 's, ' + (Math.random() * 3) + 's';
+                    flake.style.opacity = Math.random();
+                    snowContainer.appendChild(flake);
+                }
+                snowActive = true;
+            } else {
+                snowContainer.classList.add('hidden');
+                snowContainer.innerHTML = '';
+                snowActive = false;
+            }
+        }
+
+        /* ===================================================
+           5. 360 PANORAMA VR SIMULATOR
+           =================================================== */
+        const panoramaSky = document.getElementById('panorama-sky');
+        const panoramaContainer = document.getElementById('panorama-container');
+        let isDragging = false;
+        let startX = 0;
+        let currentTranslateX = -300;
+
+        function triggerVrFireworksLusis(clientX, clientY) {
+            const x = typeof clientX === 'number' ? clientX : window.innerWidth * 0.5;
+            const y = typeof clientY === 'number' ? clientY : window.innerHeight * 0.45;
+            playFireworkSound(1);
+            spawnLusisEmojiAt(x, y - 16, 6);
+            setTimeout(() => spawnLusisEmojiAt(x + 36, y + 10, 4), 110);
+        }
+
+        function closeVrModalWithFireworks(clientX, clientY) {
+            triggerVrFireworksLusis(clientX, clientY);
+            document.getElementById('vr-modal').classList.add('hidden');
+        }
+
+        panoramaContainer.addEventListener('mousedown', (e) => {
+            isDragging = true;
+            startX = e.clientX - currentTranslateX;
+        });
+
+        window.addEventListener('mouseup', () => { isDragging = false; });
+
+        panoramaContainer.addEventListener('mousemove', (e) => {
+            if (!isDragging) return;
+            e.preventDefault();
+            currentTranslateX = e.clientX - startX;
+            // Bound dragging range
+            if (currentTranslateX > 0) currentTranslateX = 0;
+            if (currentTranslateX < -1100) currentTranslateX = -1100;
+            panoramaSky.style.transform = `translateX(${currentTranslateX}px)`;
+        });
+
+        // Touch support for VR Panorama drag
+        panoramaContainer.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            startX = e.touches[0].clientX - currentTranslateX;
+        });
+        window.addEventListener('touchend', () => { isDragging = false; });
+        panoramaContainer.addEventListener('touchmove', (e) => {
+            if (!isDragging) return;
+            currentTranslateX = e.touches[0].clientX - startX;
+            if (currentTranslateX > 0) currentTranslateX = 0;
+            if (currentTranslateX < -1100) currentTranslateX = -1100;
+            panoramaSky.style.transform = `translateX(${currentTranslateX}px)`;
+        });
+
+        /* ===================================================
+           6. LOCAL STORAGE 'VAULT' FEATURE
+           =================================================== */
+        const STORAGE_KEY = 'torres_farm_vault_items';
+
+        function getVaultItems() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [
+                { id: 'v1', title: 'Entrance Budget', category: 'Expenses', detail: '₱250 x 2 pax = ₱500 total', date: 'Default' },
+                { id: 'v2', title: 'Winter Jacket / Outfit', category: 'Reminder', detail: 'Bring thick white sweater for snow pics!', date: 'Default' }
+            ];
+        }
+
+        function saveVaultItems(items) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+        }
+
+        function renderVault() {
+            const vaultList = document.getElementById('vault-list');
+            const items = getVaultItems();
+            vaultList.innerHTML = '';
+
+            if (items.length === 0) {
+                vaultList.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-gray-500 text-xs">
+                        <i class="fa-solid fa-box-open text-2xl mb-2 text-gray-600"></i>
+                        <p>Your Vault is currently empty. Add your trip notes above!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            items.forEach(item => {
+                const card = document.createElement('div');
+                card.className = "bg-gray-950/80 border border-gray-800 p-4 rounded-2xl flex flex-col justify-between hover:border-pink-500/40 transition";
+                card.innerHTML = `
+                    <div>
+                        <div class="flex items-center justify-between gap-2 mb-2">
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-pink-500/10 text-pink-400 border border-pink-500/20">
+                                ${item.category}
+                            </span>
+                            <button onclick="deleteVaultItem('${item.id}')" class="text-xs text-gray-500 hover:text-red-400 transition" title="Delete Note">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </div>
+                        <h5 class="font-bold text-white text-sm">${item.title}</h5>
+                        <p class="text-xs text-gray-300 mt-1">${item.detail}</p>
+                    </div>
+                    <div class="mt-3 pt-2 border-t border-gray-900 text-[10px] text-gray-500 flex justify-between">
+                        <span>Saved in Local Vault</span>
+                        <span>${item.date || 'Recent'}</span>
+                    </div>
+                `;
+                vaultList.appendChild(card);
+            });
+        }
+
+        function addVaultItem(title, category, detail) {
+            playSuccessSound();
+            const items = getVaultItems();
+            const newItem = {
+                id: 'v_' + Date.now(),
+                title,
+                category,
+                detail,
+                date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+            };
+            items.unshift(newItem);
+            saveVaultItems(items);
+            renderVault();
+        }
+
+        function deleteVaultItem(id) {
+            playDeleteSound();
+            let items = getVaultItems();
+            items = items.filter(item => item.id !== id);
+            saveVaultItems(items);
+            renderVault();
+        }
+
+        /* ===================================================
+           7. INITIALIZATION & EVENT LISTENERS
+           =================================================== */
+        window.onload = function() {
+            // Render Initial Itinerary and Vault
+            renderItinerary();
+            renderVault();
+
+            // Cursor-following Christmas Lusis / Fireworks Emoji Trail (Mouse & Touch)
+            window.addEventListener('mousemove', (e) => {
+                handlePointerLusisMove(e.clientX, e.clientY);
+            }, { passive: true });
+            window.addEventListener('touchmove', (e) => {
+                if (e.touches && e.touches.length > 0) {
+                    handlePointerLusisMove(e.touches[0].clientX, e.touches[0].clientY);
+                }
+            }, { passive: true });
+
+            const trailToggleBtn = document.getElementById('toggle-lusis-trail-btn');
+            if (trailToggleBtn) {
+                trailToggleBtn.addEventListener('click', (e) => {
+                    lusisTrailEnabled = !lusisTrailEnabled;
+                    playClickSound();
+                    document.getElementById('lusis-trail-label').textContent = lusisTrailEnabled ? 'Lusis Trail: ON' : 'Lusis Trail: OFF';
+                    if (lusisTrailEnabled) {
+                        spawnLusisEmojiAt(e.clientX || window.innerWidth / 2, e.clientY || 120, 5);
+                    }
+                });
+            }
+
+            // Fireworks / Lusis Dialog Box Open, Click-Outside Backdrop Close & Stage Burst
+            const fwDialog = document.getElementById('fireworks-lusis-dialog');
+            document.getElementById('open-fireworks-dialog-btn').addEventListener('click', openFireworksDialog);
+            document.getElementById('open-fireworks-hero-btn').addEventListener('click', openFireworksDialog);
+            document.getElementById('close-fireworks-dialog').addEventListener('click', closeFireworksDialog);
+            fwDialog.addEventListener('click', (e) => {
+                if (e.target === fwDialog) {
+                    closeFireworksDialog();
+                }
+            });
+            window.addEventListener('resize', () => {
+                if (!fwDialog.classList.contains('hidden')) {
+                    resizeFireworksCanvas();
+                }
+            });
+
+            const fwStage = document.getElementById('fireworks-stage');
+            fwStage.addEventListener('click', (e) => {
+                const rect = fwStage.getBoundingClientRect();
+                spawnFireworkBurst(e.clientX - rect.left, e.clientY - rect.top);
+            });
+
+            document.getElementById('launch-salvo-btn').addEventListener('click', () => {
+                resizeFireworksCanvas();
+                const w = fwCanvas ? fwCanvas.width : 500;
+                const h = fwCanvas ? fwCanvas.height : 320;
+                spawnFireworkBurst(w * 0.25, h * 0.45);
+                setTimeout(() => spawnFireworkBurst(w * 0.5, h * 0.3), 160);
+                setTimeout(() => spawnFireworkBurst(w * 0.75, h * 0.42), 320);
+            });
+
+            document.getElementById('toggle-lusis-mode-btn').addEventListener('click', (e) => {
+                lusisSparkMode = !lusisSparkMode;
+                playClickSound();
+                e.currentTarget.textContent = lusisSparkMode ? '✨ Lusis Spark Mode: ON' : '🎇 Lusis Spark Mode: OFF';
+            });
+
+            // Itinerary Detail Dialog Box Open, Click-Outside Backdrop Close & Save to Vault
+            const detailDialog = document.getElementById('itinerary-detail-dialog');
+            document.getElementById('close-detail-dialog').addEventListener('click', closeItineraryDetailDialog);
+            detailDialog.addEventListener('click', (e) => {
+                if (e.target === detailDialog) {
+                    closeItineraryDetailDialog();
+                }
+            });
+            document.getElementById('save-itinerary-to-vault-btn').addEventListener('click', () => {
+                if (!selectedItineraryItem) return;
+                addVaultItem(
+                    selectedItineraryItem.title,
+                    'Memory',
+                    `${selectedItineraryItem.time} • ${selectedItineraryItem.location}`
+                );
+                closeItineraryDetailDialog();
+            });
+
+            // Sound Toggle
+            document.getElementById('bgm-toggle').addEventListener('click', toggleBGM);
+            document.getElementById('sound-effects-toggle').addEventListener('click', () => {
+                sfxEnabled = !sfxEnabled;
+                const icon = document.getElementById('sfx-icon');
+                icon.className = sfxEnabled ? "fa-solid fa-volume-high" : "fa-solid fa-volume-xmark text-gray-500";
+            });
+
+            // Fake Snow Toggle Button
+            document.getElementById('trigger-snow-btn').addEventListener('click', toggleSnow);
+
+            // Filter Tabs
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    playClickSound();
+                    document.querySelectorAll('.filter-btn').forEach(b => {
+                        b.classList.remove('bg-cyan-500', 'text-gray-950');
+                        b.classList.add('bg-gray-800', 'text-gray-300');
+                    });
+                    btn.classList.remove('bg-gray-800', 'text-gray-300');
+                    btn.classList.add('bg-cyan-500', 'text-gray-950');
+                    renderItinerary(btn.dataset.filter);
+                });
+            });
+
+            // VR Modal Event Listeners
+            const vrModal = document.getElementById('vr-modal');
+            document.getElementById('open-vr-modal').addEventListener('click', (e) => {
+                playClickSound();
+                triggerVrFireworksLusis(e.clientX, e.clientY);
+                vrModal.classList.remove('hidden');
+            });
+            document.getElementById('close-vr-modal').addEventListener('click', (e) => {
+                closeVrModalWithFireworks(e.clientX, e.clientY);
+            });
+            vrModal.addEventListener('click', (e) => {
+                if (e.target === vrModal) {
+                    closeVrModalWithFireworks(e.clientX, e.clientY);
+                }
+            });
+            document.getElementById('vr-fireworks-burst-btn').addEventListener('click', (e) => {
+                triggerVrFireworksLusis(e.clientX, e.clientY);
+            });
+            document.getElementById('close-vr-modal').addEventListener('click', () => {
+                playClickSound();
+                vrModal.classList.add('hidden');
+            });
+
+            // VR Presets
+            document.querySelectorAll('.vr-preset-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    playClickSound();
+                    panoramaSky.style.backgroundImage = `url('${btn.dataset.img}')`;
+                    document.getElementById('vr-title').innerText = `360° Panorama Viewer - ${btn.dataset.title}`;
+                });
+            });
+
+            // Vault Form Submit
+            document.getElementById('vault-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const title = document.getElementById('vault-title').value.trim();
+                const category = document.getElementById('vault-category').value;
+                const detail = document.getElementById('vault-detail').value.trim();
+
+                if (title && detail) {
+                    addVaultItem(title, category, detail);
+                    document.getElementById('vault-title').value = '';
+                    document.getElementById('vault-detail').value = '';
+                }
+            });
+
+            // Clear Vault Button
+            document.getElementById('clear-vault-btn').addEventListener('click', () => {
+                playDeleteSound();
+                saveVaultItems([]);
+                renderVault();
+            });
+        };
+    </script>
+</body>
+</html>
